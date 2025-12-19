@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buryitall - 線上 Burrito 工作室</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <style>
+        /* 1. 自定義配色方案 (日系極簡/大地色系) */
+        :root {
+            /* 圖片底色延伸，作為 App 主背景 */
+            --color-dark-blue: #1c2a38; 
+            /* 溫暖大地棕色系 (主色調) */
+            --color-brand-brown: #a58866; 
+            /* 較淺的米白色 (輔助色) */
+            --color-light-cream: #f7f3e8; 
+        }
+
+        /* 2. 自定義 Tailwind 配置 */
+        /* 讓 Tailwind 知道如何使用我們的自定義顏色 */
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-dark': 'var(--color-dark-blue)',
+                        'brand-brown': 'var(--color-brand-brown)',
+                        'light-cream': 'var(--color-light-cream)',
+                    },
+                    spacing: {
+                        'header-h': '250px', /* 頁首高度 */
+                    }
+                }
+            }
+        }
+
+        /* 3. Banner 圓弧銜接效果的樣式 */
+        .banner-arc-container {
+            /* 設置圓弧底部 */
+            position: absolute;
+            bottom: -50px; /* 圓弧半徑 */
+            left: 0;
+            right: 0;
+            height: 50px;
+            overflow: hidden;
+        }
+
+        .banner-arc-shape {
+            /* 真正的圓弧形狀 */
+            width: 150%; 
+            height: 150px; /* 確保圓弧夠圓 */
+            background-color: var(--color-light-cream); /* 與內容區塊背景色相同 */
+            border-radius: 0 0 50% 50%; /* 底部左右圓角 */
+            position: absolute;
+            left: -25%; /* 讓圓弧居中 */
+            top: -100px; /* 將多餘的部分隱藏在上方 */
+        }
+
+        /* 4. 浮動 Tab 列 (頁首右下方) */
+        .floating-tabs {
+            /* 相對於 Banner 容器定位 */
+            position: absolute;
+            bottom: 0;
+            right: 20px;
+            /* 負邊距讓它向上浮動到圖片上方 */
+            margin-bottom: -25px; 
+            z-index: 10;
+        }
+
+        /* 5. 確保地圖容器有高度 */
+        #map {
+            height: 250px;
+            width: 100%;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+
+<body class="bg-light-cream min-h-screen">
+    <div id="app" class="max-w-md mx-auto shadow-2xl bg-light-cream overflow-hidden">
+
+        <header class="relative w-full h-header-h overflow-hidden">
+            <img 
+                src="burito.png" 
+                alt="Buryitall Burrito 餐車橫幅" 
+                class="absolute w-full h-full object-cover" 
+            />
+
+            <div class="banner-arc-container">
+                <div class="banner-arc-shape"></div>
+            </div>
+
+            <div class="floating-tabs flex space-x-3 p-2 bg-white/70 backdrop-blur-sm rounded-full shadow-lg">
+                <button @click="setActiveTab('menu')" :class="tabClass('menu')" title="菜單">
+                    <i class="fas fa-utensils"></i>
+                </button>
+                <button @click="setActiveTab('customize')" :class="tabClass('customize')" title="配料選填">
+                    <i class="fas fa-taco"></i>
+                </button>
+                <button @click="setActiveTab('calories')" :class="tabClass('calories')" title="熱量計算">
+                    <i class="fas fa-fire-alt"></i>
+                </button>
+                <button @click="setActiveTab('cart')" :class="tabClass('cart')" title="預購清單">
+                    <i class="fas fa-shopping-cart"></i>
+                </button>
+                <button @click="setActiveTab('calendar')" :class="tabClass('calendar')" title="店家行事曆">
+                    <i class="fas fa-calendar-alt"></i>
+                </button>
+            </div>
+        </header>
+
+        <main class="p-4 pt-10 relative z-20"> 
+            
+            <section class="mb-6 space-y-4">
+                <div class="flex justify-around text-center border-b pb-4 border-brand-brown/30">
+                    <a href="#info" class="text-brand-brown font-semibold text-sm">🗓️ 店家資訊</a>
+                    <a href="#ingredients" class="text-brand-brown font-semibold text-sm">🥗 食材選用</a>
+                    <a href="#social" class="text-brand-brown font-semibold text-sm">🔗 社群網站</a>
+                </div>
+
+                <div id="info" class="bg-white p-4 rounded-xl shadow-md">
+                    <h3 class="text-lg font-bold text-brand-brown mb-2">🗓️ 公告與活動</h3>
+                    <p class="text-gray-600 text-sm">12/15 - 今日正常營業 (11:00-19:00)。12/24 聖誕夜公休。</p>
+                </div>
+
+                <div id="ingredients" class="bg-white p-4 rounded-xl shadow-md">
+                    <h3 class="text-lg font-bold text-brand-brown mb-2">🌿 食材清單</h3>
+                    <p class="text-gray-600 text-sm">雞肉：台灣在地放養雞。米飯：台南 11 號米。蔬菜：每日新鮮採購，無農藥殘留。</p>
+                </div>
+
+                <div id="social" class="bg-white p-4 rounded-xl shadow-md flex justify-around">
+                    <a href="#" class="text-brand-brown text-2xl hover:opacity-80"><i class="fab fa-instagram"></i></a>
+                    <a href="#" class="text-brand-brown text-2xl hover:opacity-80"><i class="fab fa-facebook-f"></i></a>
+                </div>
+            </section>
+
+            <div class="mt-8">
+                
+                <section v-if="activeTab === 'menu'" class="space-y-6">
+                    <h2 class="text-2xl font-bold text-primary-dark border-b-2 border-brand-brown pb-2">🌯 菜單</h2>
+                    
+                    <div class="flex items-center bg-white rounded-full p-2 shadow-inner">
+                        <i class="fas fa-search text-gray-400 ml-2"></i>
+                        <input type="text" placeholder="搜尋餐點或配料..." class="flex-grow p-1 ml-2 text-gray-700 focus:outline-none rounded-full" v-model="searchQuery">
+                    </div>
+
+                    <div class="flex overflow-x-auto space-x-3 pb-2 scrollbar-hide">
+                        <button v-for="cat in menuCategories" :key="cat" 
+                                @click="filterCategory = cat"
+                                :class="categoryClass(cat)">
+                            {{ cat }}
+                        </button>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div v-for="item in filteredMenu" :key="item.id" class="flex bg-white rounded-xl shadow-lg overflow-hidden transition duration-300 hover:shadow-xl">
+                            <img :src="item.image" :alt="item.name" class="w-24 h-24 object-cover">
+                            <div class="flex-grow p-3 flex flex-col justify-between">
+                                <div>
+                                    <h3 class="text-md font-extrabold text-primary-dark">{{ item.name }}</h3>
+                                    <p class="text-xs text-gray-500 line-clamp-2">{{ item.description }}</p>
+                                </div>
+                                <div class="flex justify-between items-center mt-1">
+                                    <span class="text-lg font-bold text-brand-brown">${{ item.price }}</span>
+                                    <div class="flex space-x-2">
+                                        <span v-if="item.isVegan" class="text-green-500 text-xs"><i class="fas fa-leaf"></i> 素</span>
+                                        <span v-if="item.isSpicy" class="text-red-500 text-xs"><i class="fas fa-pepper-hot"></i> 辣</span>
+                                        <button v-if="item.isCustomizable" @click="startCustomize(item.id)" class="bg-brand-brown text-white text-xs px-3 py-1 rounded-full hover:bg-opacity-90 transition">
+                                            客製化
+                                        </button>
+                                        <button v-else @click="addToCart(item.id)" class="bg-brand-brown text-white text-xs w-8 h-8 rounded-full hover:bg-opacity-90 transition">
+                                            <i class="fas fa-plus"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            </div>
+                        <p v-if="filteredMenu.length === 0" class="text-center text-gray-500">找不到相關餐點。</p>
+                    </div>
+                </section>
+
+                <section v-if="activeTab === 'customize'" class="space-y-6">
+                    <h2 class="text-2xl font-bold text-primary-dark border-b-2 border-brand-brown pb-2">🛠️ 客製化</h2>
+                    
+                    <div class="flex justify-between text-center">
+                        <div v-for="(step, index) in customizationSteps" :key="index" class="flex-1">
+                            <div :class="stepClass(index)" class="w-8 h-8 rounded-full flex items-center justify-center text-white mx-auto mb-1 font-bold">
+                                {{ index + 1 }}
+                            </div>
+                            <p class="text-xs text-gray-600">{{ step.title }}</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl shadow-md">
+                        <h3 class="text-xl font-semibold text-primary-dark mb-4">{{ customizationSteps[currentStep].title }}</h3>
+                        
+                        <div v-for="option in customizationOptions[currentStep]" :key="option.id" class="flex items-center justify-between p-3 border-b last:border-b-0">
+                            <div class="flex items-center space-x-3">
+                                <div class="text-xl text-brand-brown w-6 h-6 text-center"><i :class="option.icon"></i></div> 
+                                <div>
+                                    <p class="font-medium text-gray-800">{{ option.name }}</p>
+                                    <span v-if="option.isPremium" class="text-red-500 text-xs font-semibold"> + ${{ option.priceModifier }}</span>
+                                </div>
+                            </div>
+
+                            <div v-if="option.type === 'protein'" class="flex items-center space-x-2">
+                                <button @click="changeQty(option.id, -1)" class="w-6 h-6 bg-brand-brown/10 text-brand-brown rounded-full text-xs">-</button>
+                                <span class="font-bold">{{ option.qty || 1 }}</span>
+                                <button @click="changeQty(option.id, 1)" class="w-6 h-6 bg-brand-brown text-white rounded-full text-xs">+</button>
+                            </div>
+                            
+                            <input v-else :type="option.type === 'base' ? 'radio' : 'checkbox'" :name="customizationSteps[currentStep].title" :value="option.id" class="form-checkbox text-brand-brown h-5 w-5 rounded-sm">
+                        </div>
+
+                        <div v-if="currentStep === 3" class="mt-4 pt-4 border-t">
+                            <label class="block font-medium text-gray-700 mb-2">特殊備註：</label>
+                            <textarea rows="3" class="w-full border rounded-lg p-2 focus:ring-brand-brown focus:border-brand-brown" placeholder="例如：少飯、醬料分開..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between pt-4">
+                        <button v-if="currentStep > 0" @click="currentStep--" class="bg-gray-300 text-gray-700 px-4 py-2 rounded-full hover:bg-gray-400 transition">
+                            上一步
+                        </button>
+                        <button v-if="currentStep < customizationSteps.length - 1" @click="currentStep++" class="bg-brand-brown text-white px-4 py-2 rounded-full hover:bg-opacity-90 ml-auto transition">
+                            下一步
+                        </button>
+                        <button v-else @click="addItemToCart" class="bg-green-600 text-white px-4 py-2 rounded-full hover:bg-green-700 ml-auto transition">
+                            加入預購清單
+                        </button>
+                    </div>
+
+                    <div class="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-4 bg-primary-dark text-white flex justify-between items-center rounded-t-xl shadow-2xl">
+                        <p class="font-bold text-lg">總計: ${{ currentPrice.toFixed(2) }}</p>
+                        <p class="text-sm"><i class="fas fa-fire-alt text-red-400 mr-1"></i> 熱量: {{ currentCalories }} kcal</p>
+                    </div>
+
+                </section>
+
+                <section v-if="activeTab === 'calories'" class="space-y-6">
+                    <h2 class="text-2xl font-bold text-primary-dark border-b-2 border-brand-brown pb-2">🔥 熱量分析</h2>
+                    <div class="bg-white p-4 rounded-xl shadow-md space-y-4">
+                        <p class="text-3xl font-bold text-center text-brand-brown">{{ currentCalories }} <span class="text-sm font-normal">kcal</span></p>
+                        <div class="border-t pt-4">
+                            <h3 class="font-semibold text-primary-dark mb-2">營養成分概覽</h3>
+                            <div class="h-32 bg-gray-100 rounded-lg flex items-center justify-center text-gray-500 text-sm">
+                                [圓餅圖/柱狀圖佔位符]
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-1 text-sm pt-2">
+                            <div class="flex justify-between"><span>蛋白質 (g):</span> <span class="font-semibold">30</span></div>
+                            <div class="flex justify-between"><span>脂肪 (g):</span> <span class="font-semibold">15</span></div>
+                            <div class="flex justify-between"><span>碳水化合物 (g):</span> <span class="font-semibold">60</span></div>
+                        </div>
+                        <p class="text-xs text-center text-gray-500">數據為預估值，僅供參考。</p>
+                    </div>
+                </section>
+
+                <section v-if="activeTab === 'cart'" class="space-y-6">
+                    <h2 class="text-2xl font-bold text-primary-dark border-b-2 border-brand-brown pb-2">🛒 預購清單</h2>
+                    
+                    <div v-if="cart.length === 0" class="text-center py-10 text-gray-500 bg-white rounded-xl shadow-md">
+                        您的預購清單是空的。
+                    </div>
+
+                    <div v-else class="space-y-4">
+                        <div v-for="(item, index) in cart" :key="index" class="bg-white p-4 rounded-xl shadow-md">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <h3 class="font-bold text-primary-dark">{{ item.name }}</h3>
+                                    <p class="text-xs text-gray-500">客製化內容...</p>
+                                    <p class="text-sm font-semibold text-brand-brown">${{ item.price.toFixed(2) }}</p>
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button @click="editCartItem(index)" class="text-brand-brown hover:text-opacity-70"><i class="fas fa-edit"></i></button>
+                                    <button @click="removeCartItem(index)" class="text-red-500 hover:text-opacity-70"><i class="fas fa-trash-alt"></i></button>
+                                </div>
+                            </div>
+                            
+                            <div class="flex justify-end items-center mt-2 space-x-2 border-t pt-2">
+                                <button @click="changeCartQty(index, -1)" class="w-6 h-6 bg-gray-300 rounded-full text-xs">-</button>
+                                <span class="font-bold">{{ item.qty }}</span>
+                                <button @click="changeCartQty(index, 1)" class="w-6 h-6 bg-gray-300 rounded-full text-xs">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="cart.length > 0" class="bg-white p-4 rounded-xl shadow-md space-y-4">
+                        <h3 class="font-semibold text-primary-dark">取餐方式</h3>
+                        <div class="flex space-x-4">
+                            <button :class="timeOptionClass('immediate')" @click="pickupTime = 'immediate'">立即取餐 (預計 15 min)</button>
+                            <button :class="timeOptionClass('scheduled')" @click="pickupTime = 'scheduled'">預約時間</button>
+                        </div>
+                        <p v-if="pickupTime === 'scheduled'" class="text-sm text-gray-500">請在結帳時彈出視窗選擇日期與時間。</p>
+
+                        <div class="flex space-x-2">
+                            <input type="text" placeholder="輸入優惠碼" class="flex-grow border rounded-lg p-2 text-sm">
+                            <button class="bg-brand-brown text-white px-4 rounded-lg text-sm hover:bg-opacity-90">套用</button>
+                        </div>
+
+                        <div class="border-t pt-4 space-y-1 text-sm">
+                            <div class="flex justify-between"><span>商品小計:</span> <span class="font-medium">${{ cartTotal.toFixed(2) }}</span></div>
+                            <div class="flex justify-between text-red-500"><span>折扣:</span> <span class="font-medium">-${{ discount.toFixed(2) }}</span></div>
+                            <div class="flex justify-between pt-2 border-t font-bold text-lg">
+                                <span>最終總金額:</span> 
+                                <span class="text-brand-brown">${{ finalTotal.toFixed(2) }}</span>
+                            </div>
+                        </div>
+
+                        <button class="w-full bg-green-600 text-white font-bold py-3 rounded-xl hover:bg-green-700 transition">
+                            前往結帳
+                        </button>
+                    </div>
+                </section>
+
+                <section v-if="activeTab === 'calendar'" class="space-y-6">
+                    <h2 class="text-2xl font-bold text-primary-dark border-b-2 border-brand-brown pb-2">📍 店家行事曆</h2>
+
+                    <div class="flex overflow-x-auto space-x-2 pb-2 bg-white p-3 rounded-xl shadow-md">
+                        <div v-for="(day, index) in calendarDays" :key="index"
+                             @click="selectDay(index)"
+                             :class="dayClass(index)"
+                             class="flex-shrink-0 w-16 h-16 rounded-lg flex flex-col items-center justify-center transition cursor-pointer">
+                            <span class="font-extrabold text-lg leading-none">{{ day.dayOfWeek }}</span>
+                            <span class="text-xs leading-none">{{ day.date }}</span>
+                        </div>
+                    </div>
+
+                    <div :class="statusClass(currentCalendar.status)" class="p-3 rounded-xl text-center font-bold text-white shadow-md">
+                        {{ currentCalendar.status === 'open' ? '✅ 營業中 (11:00 - 19:00)' : '❌ 今日公休' }}
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl shadow-md">
+                        <h3 class="font-semibold text-primary-dark mb-3"><i class="fas fa-map-marker-alt text-brand-brown mr-1"></i> 今日位置</h3>
+                        <div id="map" class="bg-gray-200 flex items-center justify-center text-gray-500">
+                             [Google Maps API 實作區塊]
+                        </div>
+                        <div class="mt-3">
+                            <p class="font-bold text-primary-dark">{{ currentCalendar.locationName }}</p>
+                            <p class="text-sm text-gray-600">{{ currentCalendar.address }}</p>
+                            <a :href="currentCalendar.mapLink" target="_blank" class="text-brand-brown text-sm font-semibold mt-2 inline-block hover:opacity-80">
+                                <i class="fas fa-route"></i> 導航至此
+                            </a>
+                        </div>
+                    </div>
+                </section>
+                
+            </div>
+            
+            <div class="h-24"></div>
+
+        </main>
+    </div>
+
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                // --- 狀態管理 (Reactive Data) ---
+                const activeTab = ref('menu'); // 當前選中的分頁
+                const searchQuery = ref(''); // 菜單搜尋
+                const filterCategory = ref('全部'); // 菜單分類過濾
+                const currentStep = ref(0); // 配料選填步驟
+                const currentPrice = ref(20.00); // 假價格
+                const currentCalories = ref(650); // 假熱量
+                const pickupTime = ref('immediate'); // 取餐時間選擇
+                
+                // 假資料：菜單
+                const menuItems = [
+                    { id: 1, name: '經典雞肉捲', price: 10.99, description: '多汁烤雞、米飯、黑豆、莎莎醬。', category: '墨西哥捲餅', image: 'chicken.jpg', isCustomizable: true, isVegan: false, isSpicy: false },
+                    { id: 2, name: '素食碗', price: 9.50, description: '豐富烤蔬菜、糙米、豆泥，無肉。', category: '碗裝', image: 'veg_bowl.jpg', isCustomizable: true, isVegan: true, isSpicy: false },
+                    { id: 3, name: '辣味肉醬薯條', price: 4.00, description: '酥脆薯條搭配獨家辣味肉醬。', category: '附餐', image: 'fries.jpg', isCustomizable: false, isVegan: false, isSpicy: true },
+                    { id: 4, name: '汽水', price: 2.00, description: '經典碳酸飲料。', category: '飲料', image: 'soda.jpg', isCustomizable: false, isVegan: true, isSpicy: false },
+                ];
+                const menuCategories = computed(() => ['全部', ...new Set(menuItems.map(i => i.category)), '素食專區']);
+
+                // 假資料：配料選填步驟與選項
+                const customizationSteps = [
+                    { title: '基底', icon: 'fas fa-rice' },
+                    { title: '蛋白質', icon: 'fas fa-drumstick-bite' },
+                    { title: '配料', icon: 'fas fa-salad' },
+                    { title: '醬料/風味', icon: 'fas fa-sauce' },
+                ];
+                const customizationOptions = [
+                    [{ id: 'rice', name: '白米飯', icon: 'fas fa-rice', type: 'base', isPremium: false }, { id: 'brown_rice', name: '糙米', icon: 'fas fa-rice', type: 'base', isPremium: true, priceModifier: 0.5 }],
+                    [{ id: 'chicken', name: '烤雞肉', icon: 'fas fa-drumstick-bite', type: 'protein', isPremium: false }, { id: 'beef', name: '慢燉牛肉', icon: 'fas fa-steak', type: 'protein', isPremium: true, priceModifier: 2.0 }],
+                    [{ id: 'salsa', name: '新鮮莎莎醬', icon: 'fas fa-bell', type: 'topping', isPremium: false }, { id: 'guacamole', name: '酪梨醬', icon: 'fas fa-avocado', type: 'topping', isPremium: true, priceModifier: 1.5 }],
+                    [{ id: 'spicy', name: '辣醬', icon: 'fas fa-pepper-hot', type: 'sauce', isPremium: false }, { id: 'creamy', name: '奶油醬', icon: 'fas fa-cream', type: 'sauce', isPremium: false }],
+                ];
+
+                // 假資料：購物車
+                const cart = ref([
+                    { name: '客製化 Burrito #1', price: 12.49, qty: 1, customization: {} },
+                    { name: '汽水', price: 2.00, qty: 2, customization: {} }
+                ]);
+
+                // 假資料：行事曆
+                const calendarDays = [
+                    { dayOfWeek: '週一', date: '15', status: 'open', locationName: '市政府廣場', address: '台北市信義區', mapLink: 'https://maps.app.goo.gl/...' },
+                    { dayOfWeek: '週二', date: '16', status: 'open', locationName: '內湖科技園區', address: '台北市內湖區', mapLink: 'https://maps.app.goo.gl/...' },
+                    { dayOfWeek: '週三', date: '17', status: 'closed', locationName: '公休', address: '', mapLink: '#' },
+                ];
+                const selectedDayIndex = ref(0);
+
+                // --- Computed 屬性 ---
+                
+                // C1. 過濾後的菜單
+                const filteredMenu = computed(() => {
+                    let items = menuItems;
+                    // 1. 分類過濾
+                    if (filterCategory.value !== '全部') {
+                        if (filterCategory.value === '素食專區') {
+                            items = items.filter(item => item.isVegan);
+                        } else {
+                            items = items.filter(item => item.category === filterCategory.value);
+                        }
+                    }
+                    // 2. 搜尋過濾
+                    if (searchQuery.value) {
+                        const query = searchQuery.value.toLowerCase();
+                        items = items.filter(item => 
+                            item.name.toLowerCase().includes(query) || 
+                            item.description.toLowerCase().includes(query)
+                        );
+                    }
+                    return items;
+                });
+
+                // C4. 購物車計算
+                const cartTotal = computed(() => cart.value.reduce((sum, item) => sum + item.price * item.qty, 0));
+                const discount = ref(0.00); // 假折扣
+                const finalTotal = computed(() => cartTotal.value - discount.value);
+
+                // C5. 當前選中的行事曆日期
+                const currentCalendar = computed(() => calendarDays[selectedDayIndex.value]);
+
+                // --- 方法 (Methods) ---
+                
+                // Tab 導航
+                const setActiveTab = (tab) => {
+                    activeTab.value = tab;
+                    currentStep.value = 0; // 切換 Tab 時重設客製化步驟
+                };
+
+                // C1. 菜單分類按鈕樣式
+                const categoryClass = (cat) => ({
+                    'bg-brand-brown text-white': filterCategory.value === cat,
+                    'bg-white text-brand-brown border border-brand-brown': filterCategory.value !== cat,
+                    'px-4 py-1 rounded-full text-sm font-medium flex-shrink-0 transition duration-150': true
+                });
+
+                // C1. 快速加入購物車
+                const addToCart = (id) => {
+                    const item = menuItems.find(i => i.id === id);
+                    if (item) {
+                        alert(`已將 ${item.name} 加入購物車！`);
+                        // 實際邏輯應將 item 加入 cart.value
+                    }
+                };
+
+                // C1. 點擊客製化
+                const startCustomize = (id) => {
+                    setActiveTab('customize');
+                    // 實際邏輯應根據 id 載入客製化項目
+                    alert(`開始客製化 ID ${id} 的餐點！`);
+                };
+
+                // C2. 步驟按鈕樣式
+                const stepClass = (index) => ({
+                    'bg-brand-brown': index === currentStep.value,
+                    'bg-green-600': index < currentStep.value,
+                    'bg-gray-400': index > currentStep.value,
+                });
+
+                // C2. 改變配料份量 (假)
+                const changeQty = (id, change) => {
+                    // 實際應更新選定的客製化項目的份量
+                    console.log(`改變 ${id} 的份量: ${change}`);
+                    // 假熱量和價格變動
+                    currentCalories.value += change * 50;
+                    currentPrice.value += change * 0.5;
+                    currentPrice.value = Math.max(0, currentPrice.value);
+                    currentCalories.value = Math.max(0, currentCalories.value);
+                };
+
+                // C4. 改變購物車數量 (假)
+                const changeCartQty = (index, change) => {
+                    const item = cart.value[index];
+                    const newQty = item.qty + change;
+                    if (newQty > 0) {
+                        item.qty = newQty;
+                    } else if (newQty === 0) {
+                        removeCartItem(index);
+                    }
+                };
+
+                // C4. 移除購物車項目 (假)
+                const removeCartItem = (index) => {
+                    cart.value.splice(index, 1);
+                };
+                
+                // C4. 取餐時間按鈕樣式
+                const timeOptionClass = (option) => ({
+                    'flex-1 text-center py-2 rounded-lg font-medium text-sm transition': true,
+                    'bg-brand-brown text-white': pickupTime.value === option,
+                    'bg-gray-100 text-gray-700 border border-gray-300': pickupTime.value !== option,
+                });
+
+                // C5. 日期選單樣式
+                const dayClass = (index) => ({
+                    'bg-brand-brown/80 text-white': selectedDayIndex.value === index,
+                    'bg-white text-primary-dark shadow-md': selectedDayIndex.value !== index,
+                });
+
+                // C5. 選擇日期
+                const selectDay = (index) => {
+                    selectedDayIndex.value = index;
+                    // 實際應觸發地圖重新定位
+                };
+
+                // C5. 狀態標籤樣式
+                const statusClass = (status) => ({
+                    'bg-green-600': status === 'open',
+                    'bg-gray-500': status === 'closed',
+                });
+
+                // Tab ICON 樣式
+                const tabClass = (tab) => ({
+                    'p-2 rounded-full text-lg transition duration-200': true,
+                    'bg-brand-brown text-white shadow-md': activeTab.value === tab,
+                    'bg-white text-gray-600 hover:text-brand-brown': activeTab.value !== tab,
+                });
+
+                return {
+                    activeTab,
+                    setActiveTab,
+                    tabClass,
+                    menuItems,
+                    filteredMenu,
+                    menuCategories,
+                    searchQuery,
+                    filterCategory,
+                    categoryClass,
+                    addToCart,
+                    startCustomize,
+                    customizationSteps,
+                    customizationOptions,
+                    currentStep,
+                    stepClass,
+                    changeQty,
+                    currentPrice,
+                    currentCalories,
+                    cart,
+                    cartTotal,
+                    discount,
+                    finalTotal,
+                    removeCartItem,
+                    changeCartQty,
+                    pickupTime,
+                    timeOptionClass,
+                    calendarDays,
+                    currentCalendar,
+                    selectDay,
+                    dayClass,
+                    statusClass,
+                };
+            }
+        }).mount('#app');
+        
+        // --- 提醒：Google Maps API 實作 ---
+        // 1. 您需要取得 Google Maps API Key。
+        // 2. 在 <head> 中載入 Google Maps JS API：
+        //    <script async defer src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&callback=initMap"></script>
+        // 3. 在 Vue 邏輯外部定義 initMap 函式，並使用 Vue 的 currentCalendar 數據來初始化地圖和標記。
+        //    由於您要求單頁 HTML 檔，實作複雜的 Google Maps 整合會讓程式碼過長且難以管理。此處僅提供 UI 框架。
+    </script>
+</body>
+</html>
